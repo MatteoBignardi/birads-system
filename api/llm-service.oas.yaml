@@ -1,0 +1,173 @@
+openapi: 3.1.0
+info:
+  title: BI-RADS – Llm Service
+  version: 1.0.0
+  description: Contratto di progettazione. URL relativo al server che ospita questa
+    API.
+servers:
+- url: /
+  description: URL base relativo; host e porta stabiliti nella configurazione di deployment.
+paths:
+  /responses:
+    post:
+      operationId: generateResponse
+      summary: Genera una risposta a partire dal prompt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerationRequest'
+      responses:
+        '200':
+          description: Operazione completata con successo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationResponse'
+        '422':
+          $ref: '#/components/responses/ValidationErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /health:
+    get:
+      operationId: healthCheck
+      summary: Verifica lo stato di salute dell’istanza
+      security: []
+      responses:
+        '200':
+          description: Istanza sana.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+components:
+  schemas:
+    GenerationRequest:
+      type: object
+      required:
+      - task
+      - prompt
+      properties:
+        task:
+          type: string
+          enum:
+          - classification
+          - question_answering
+        prompt:
+          type: string
+          minLength: 1
+          pattern: \S
+    GenerationResponse:
+      type: object
+      required:
+      - response
+      properties:
+        response:
+          type: string
+          minLength: 1
+          pattern: \S
+    Error:
+      type: object
+      required:
+      - detail
+      properties:
+        detail:
+          type: string
+    ValidationError:
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      properties:
+        loc:
+          type: array
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+        msg:
+          type: string
+        type:
+          type: string
+    HTTPValidationError:
+      type: object
+      required:
+      - detail
+      properties:
+        detail:
+          type: array
+          items:
+            $ref: '#/components/schemas/ValidationError'
+    HealthResponse:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          const: ok
+  responses:
+    Unauthorized:
+      description: Token di accesso assente o non valido.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+          description: Bearer
+    Forbidden:
+      description: Ruolo non autorizzato.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: URL inesistente.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    MethodNotAllowed:
+      description: Metodo HTTP non supportato.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      headers:
+        Allow:
+          schema:
+            type: string
+          description: Metodi HTTP consentiti.
+    ValidationErrorResponse:
+      description: Parametri o payload non validi.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/HTTPValidationError'
+    InternalServerError:
+      description: Errore interno imprevisto.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServiceUnavailable:
+      description: Servizio temporaneamente non disponibile.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    GatewayTimeout:
+      description: Timeout di una chiamata necessaria a un servizio a valle.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
