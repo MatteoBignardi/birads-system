@@ -1,0 +1,387 @@
+openapi: 3.1.0
+info:
+  title: BI-RADS – Api Gateway
+  version: 1.0.0
+  description: Contratto di progettazione. URL relativo al server che ospita questa
+    API.
+servers:
+- url: /
+  description: URL base relativo; host e porta stabiliti nella configurazione di deployment.
+paths:
+  /api/v1/classifications:
+    post:
+      operationId: classifyReport
+      summary: Classifica un referto mammografico
+      security:
+      - bearerAuth: []
+      description: Richiede il ruolo Radiologo.
+      x-required-role: Radiologo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClassificationRequest'
+      responses:
+        '200':
+          description: Operazione completata con successo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassificationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/v1/answers:
+    post:
+      operationId: answerQuestion
+      summary: Risponde a un quesito BI-RADS
+      security:
+      - bearerAuth: []
+      description: Richiede il ruolo Radiologo.
+      x-required-role: Radiologo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerRequest'
+      responses:
+        '200':
+          description: Operazione completata con successo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/v1/drift/results:
+    get:
+      operationId: getDriftResults
+      summary: Consulta i risultati del data drift
+      security:
+      - bearerAuth: []
+      description: 'Richiede il ruolo ML Engineer. Filtra in base a end_timestamp:
+        start_time incluso, end_time escluso. Se entrambi presenti, start_time deve
+        precedere end_time. Parametri omessi: nessun limite corrispondente.'
+      x-required-role: ML Engineer
+      parameters:
+      - $ref: '#/components/parameters/StartTime'
+      - $ref: '#/components/parameters/EndTime'
+      responses:
+        '200':
+          description: Operazione completata con successo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriftResultsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /api/v1/drift/alerts:
+    get:
+      operationId: getDriftAlerts
+      summary: Consulta le segnalazioni di data drift
+      security:
+      - bearerAuth: []
+      description: 'Richiede il ruolo ML Engineer. Filtra in base a end_timestamp:
+        start_time incluso, end_time escluso. Se entrambi presenti, start_time deve
+        precedere end_time. Parametri omessi: nessun limite corrispondente.'
+      x-required-role: ML Engineer
+      parameters:
+      - $ref: '#/components/parameters/StartTime'
+      - $ref: '#/components/parameters/EndTime'
+      responses:
+        '200':
+          description: Operazione completata con successo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriftAlertsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /health:
+    get:
+      operationId: healthCheck
+      summary: Verifica lo stato di salute dell’istanza
+      security: []
+      responses:
+        '200':
+          description: Istanza sana.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+components:
+  schemas:
+    ClassificationRequest:
+      type: object
+      required:
+      - report
+      properties:
+        report:
+          type: string
+          minLength: 1
+          pattern: \S
+    ClassificationResponse:
+      type: object
+      required:
+      - category
+      - reasoning
+      - warnings
+      properties:
+        category:
+          type: integer
+          minimum: 0
+          maximum: 6
+        reasoning:
+          type: string
+          minLength: 1
+          pattern: \S
+        warnings:
+          type: array
+          items:
+            type: string
+    AnswerRequest:
+      type: object
+      required:
+      - question
+      properties:
+        question:
+          type: string
+          minLength: 1
+          pattern: \S
+    AnswerResponse:
+      type: object
+      required:
+      - answer
+      - warnings
+      properties:
+        answer:
+          type: string
+          minLength: 1
+          pattern: \S
+        warnings:
+          type: array
+          items:
+            type: string
+    DriftResult:
+      type: object
+      required:
+      - start_timestamp
+      - end_timestamp
+      - distance
+      - distance_threshold
+      - p_value
+      - p_value_threshold
+      - drift_detected
+      properties:
+        start_timestamp:
+          type: string
+          format: date-time
+        end_timestamp:
+          type: string
+          format: date-time
+        distance:
+          type: number
+        distance_threshold:
+          type: number
+        p_value:
+          type: number
+          minimum: 0
+          maximum: 1
+        p_value_threshold:
+          type: number
+          minimum: 0
+          maximum: 1
+        drift_detected:
+          type: boolean
+    DriftAlert:
+      allOf:
+      - $ref: '#/components/schemas/DriftResult'
+      - type: object
+        properties:
+          drift_detected:
+            const: true
+    DriftResultsResponse:
+      type: object
+      required:
+      - results
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DriftResult'
+    DriftAlertsResponse:
+      type: object
+      required:
+      - alerts
+      properties:
+        alerts:
+          type: array
+          items:
+            $ref: '#/components/schemas/DriftAlert'
+    Error:
+      type: object
+      required:
+      - detail
+      properties:
+        detail:
+          type: string
+    ValidationError:
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      properties:
+        loc:
+          type: array
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+        msg:
+          type: string
+        type:
+          type: string
+    HTTPValidationError:
+      type: object
+      required:
+      - detail
+      properties:
+        detail:
+          type: array
+          items:
+            $ref: '#/components/schemas/ValidationError'
+    HealthResponse:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          const: ok
+  responses:
+    Unauthorized:
+      description: Token di accesso assente o non valido.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+          description: Bearer
+    Forbidden:
+      description: Ruolo non autorizzato.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: URL inesistente.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    MethodNotAllowed:
+      description: Metodo HTTP non supportato.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      headers:
+        Allow:
+          schema:
+            type: string
+          description: Metodi HTTP consentiti.
+    ValidationErrorResponse:
+      description: Parametri o payload non validi.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/HTTPValidationError'
+    InternalServerError:
+      description: Errore interno imprevisto.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServiceUnavailable:
+      description: Servizio temporaneamente non disponibile.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    GatewayTimeout:
+      description: Timeout di una chiamata necessaria a un servizio a valle.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  parameters:
+    StartTime:
+      name: start_time
+      in: query
+      required: false
+      description: Estremo iniziale incluso, riferito a end_timestamp.
+      schema:
+        type: string
+        format: date-time
+    EndTime:
+      name: end_time
+      in: query
+      required: false
+      description: Estremo finale escluso, riferito a end_timestamp.
+      schema:
+        type: string
+        format: date-time
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token rilasciato da Keycloak. Il login OIDC Authorization
+        Code Flow è gestito dalla BI-RADS UI.

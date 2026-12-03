@@ -1,0 +1,203 @@
+openapi: 3.1.0
+info:
+  title: BI-RADS – Guidelines Service
+  version: 1.0.0
+  description: Contratto di progettazione. URL relativo al server che ospita questa
+    API.
+servers:
+- url: /
+  description: URL base relativo; host e porta stabiliti nella configurazione di deployment.
+paths:
+  /answers:
+    post:
+      operationId: answerQuestion
+      summary: Risponde a un quesito BI-RADS
+      security:
+      - bearerAuth: []
+      description: Richiede il ruolo Radiologo.
+      x-required-role: Radiologo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerRequest'
+      responses:
+        '200':
+          description: Operazione completata con successo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+  /health:
+    get:
+      operationId: healthCheck
+      summary: Verifica lo stato di salute dell’istanza
+      security: []
+      responses:
+        '200':
+          description: Istanza sana.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /metrics:
+    get:
+      operationId: getMetrics
+      summary: Espone le metriche applicative a Prometheus
+      security: []
+      responses:
+        '200':
+          description: Metriche in formato di esposizione Prometheus.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+components:
+  schemas:
+    AnswerRequest:
+      type: object
+      required:
+      - question
+      properties:
+        question:
+          type: string
+          minLength: 1
+          pattern: \S
+    AnswerResponse:
+      type: object
+      required:
+      - answer
+      - warnings
+      properties:
+        answer:
+          type: string
+          minLength: 1
+          pattern: \S
+        warnings:
+          type: array
+          items:
+            type: string
+    Error:
+      type: object
+      required:
+      - detail
+      properties:
+        detail:
+          type: string
+    ValidationError:
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      properties:
+        loc:
+          type: array
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+        msg:
+          type: string
+        type:
+          type: string
+    HTTPValidationError:
+      type: object
+      required:
+      - detail
+      properties:
+        detail:
+          type: array
+          items:
+            $ref: '#/components/schemas/ValidationError'
+    HealthResponse:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          const: ok
+  responses:
+    Unauthorized:
+      description: Token di accesso assente o non valido.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+          description: Bearer
+    Forbidden:
+      description: Ruolo non autorizzato.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: URL inesistente.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    MethodNotAllowed:
+      description: Metodo HTTP non supportato.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      headers:
+        Allow:
+          schema:
+            type: string
+          description: Metodi HTTP consentiti.
+    ValidationErrorResponse:
+      description: Parametri o payload non validi.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/HTTPValidationError'
+    InternalServerError:
+      description: Errore interno imprevisto.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServiceUnavailable:
+      description: Servizio temporaneamente non disponibile.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    GatewayTimeout:
+      description: Timeout di una chiamata necessaria a un servizio a valle.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token rilasciato da Keycloak. Il login OIDC Authorization
+        Code Flow è gestito dalla BI-RADS UI.
