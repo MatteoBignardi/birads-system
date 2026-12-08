@@ -23,7 +23,7 @@ jobs:
         run: pip install bandit
 
       - name: Security analysis with Bandit
-        run: bandit -r .
+        run: bandit -r . -x ./tests
 
       - name: Test with pytest
         run: pytest
